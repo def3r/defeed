@@ -37,27 +37,11 @@ bool CmdLine::exec(std::string &cmd) {
       if (pid == -1) {
         sb.append("Error during fork()");
       } else if (pid == 0) {
-        execlp("clang++", "clang++", "-c", "-fPIC", import_file.c_str(), "-o",
-               (DefeedCtx::defeed + "export.o").c_str(), nullptr);
+        execlp("clang++", "clang++", "-fPIC", "-shared", import_file.c_str(),
+               "-o", (DefeedCtx::defeed + "export.so").c_str(), nullptr);
       }
-
-      int status = 0;
-      waitpid(pid, &status, 0);
-      pid = fork();
-      if (status == 0) {
-        if (pid == -1) {
-          sb.append("Error during fork()");
-        } else if (pid == 0) {
-          execlp("clang++", "clang++", "-shared",
-                 (DefeedCtx::defeed + "export.o").c_str(), "-o",
-                 (DefeedCtx::defeed + "export.so").c_str(), nullptr);
-        }
-        DefeedCtx::import_pid = pid;
-        sb.append("Compiling in pid=" + std::to_string(pid));
-      } else {
-        sb.append("Unable to compile, status code: " + std::to_string(status));
-      }
-
+      DefeedCtx::import_pid = pid;
+      sb.append("Compiling in pid=" + std::to_string(pid));
     } else {
       sb.append("pid " + std::to_string(DefeedCtx::import_pid) +
                 " already importing config");

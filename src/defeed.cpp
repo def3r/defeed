@@ -1,5 +1,6 @@
 #include <filesystem>
 #include <iostream>
+#include <memory>
 
 #include "defeed.h"
 #include "fetcher.h"
@@ -238,9 +239,10 @@ void Walker::walk_leaf(int level, XML::LeafBase *root) {
   }
 }
 
-void ConfigWriter::export_internal(std::ofstream &fs, XML::Internal root,
+void ConfigWriter::export_internal(std::ofstream &fs, XML::Node rootnode,
                                    std::stack<std::string> &fstack,
                                    const std::string &leaf_separator) {
+  XML::Internal root = std::static_pointer_cast<XML::InternalBase>(rootnode);
   for (auto &[tag, sibs] : root->children) {
     if (sibs.empty()) {
       continue;
@@ -254,17 +256,16 @@ void ConfigWriter::export_internal(std::ofstream &fs, XML::Internal root,
         if (leaf_separator == "\n") {
           fs << "    << ";
         }
-        fs << "XML::Create::Leaf(\"" << tag << "\", \""
-           << leaf->get_content_string() << "\")" << leaf_separator;
+        fs << "Create::Leaf(\"" << tag << "\", \"" << leaf->get_content_string()
+           << "\")" << leaf_separator;
         if (tag == "file") {
-          fstack.push(defeed + leaf->get_content_string());
+          fstack.push(leaf->get_content_string());
         }
       }
     } else if (sibs[0]->type == XML::NodeType::Internal) {
       for (auto sib : sibs) {
-        fs << "    << XML::Create::Internal(\"" << tag << "\", {";
-        export_internal(fs, std::static_pointer_cast<XML::InternalBase>(sib),
-                        fstack, ", ");
+        fs << "    << Create::Internal(\"" << tag << "\", {";
+        export_internal(fs, sib, fstack, ", ");
         fs << "})\n";
       }
     }
@@ -278,18 +279,17 @@ void ConfigWriter::export_config() {
   fs << export_file_content_prologue;
 
   std::stack<std::string> fstack{};
-  fstack.push(DefeedCtx::defeed_xml);
+  fstack.push("defeed.xml");
   while (not fstack.empty()) {
     std::string fname{fstack.top()};
     fstack.pop();
-    XML::Extract x{fname};
+    XML::Extract x{defeed + fname};
     x.extract();
     auto root = x.get_root();
 
-    fs << "\n  root = XML::Create::Root();\n";
-    fs << "  XML::Serialize(\"" << fname << "\", root\n";
-    export_internal(fs, std::static_pointer_cast<XML::InternalBase>(root),
-                    fstack, "\n");
+    fs << "\n  root = Create::Root();\n";
+    fs << "  Serialize(DefeedCtx::defeed + \"" << fname << "\", root\n";
+    export_internal(fs, root, fstack, "\n");
     fs << "  );\n";
   }
 

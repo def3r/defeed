@@ -297,8 +297,8 @@ void App::event_loop() {
                   std::to_string(status));
         DefeedCtx::import_pid = -1;
 
-        void *handle = dlopen((DefeedCtx::defeed + "export.so").c_str(),
-                              RTLD_NOW | RTLD_GLOBAL | RTLD_DEEPBIND);
+        void *handle =
+            dlopen((DefeedCtx::defeed + "export.so").c_str(), RTLD_NOW);
         if (handle == nullptr) {
           sb.append("error loading so: " + DefeedCtx::defeed + "export.so");
           char *error = dlerror();

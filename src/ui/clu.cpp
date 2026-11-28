@@ -11,6 +11,18 @@ namespace UI {
 
 using namespace ftxui;
 
+static void substitue_filename(std::string &str) {
+  str = Utils::strStrip(str);
+  if (str.empty()) {
+    str = DefeedCtx::defeed + "config_export.cpp";
+    sb.append("file not specified, using default " + str);
+  } else if (str[0] == '~') {
+    // TODO: make it like bash, and not just the first char ~
+    str.replace(0, 1, DefeedCtx::home);
+    sb.append("file specified, using " + str);
+  }
+}
+
 bool CmdLine::exec(std::string &cmd) {
   // clean the stinky string
   cmd = Utils::strStrip(cmd);
@@ -24,28 +36,16 @@ bool CmdLine::exec(std::string &cmd) {
     }
   } else if (cmd == "list" or cmd == "ls") {
     // nop
-  } else if (cmd == "export") {
+  } else if (cmd.substr(0, 6) == "export") {
+    std::string export_file = cmd.substr(6);
+    substitue_filename(export_file);
     // TODO: catch for errors while writing config_export.cpp
-    DefeedCtx::ConfigWriter cfw{DefeedCtx::defeed + "config_export.cpp"};
-    sb.append("Exported current config to " + DefeedCtx::defeed +
-              "config_export.cpp");
+    DefeedCtx::ConfigWriter cfw{export_file};
+    sb.append("Exported current config to " + export_file);
   } else if (cmd.substr(0, 6) == "import") {
-    if (DefeedCtx::import_pid == -1) {
-      std::string import_file = cmd.substr(7);
-      import_file = Utils::strStrip(import_file);
-      pid_t pid = fork();
-      if (pid == -1) {
-        sb.append("Error during fork()");
-      } else if (pid == 0) {
-        execlp("clang++", "clang++", "-fPIC", "-shared", import_file.c_str(),
-               "-o", (DefeedCtx::defeed + "export.so").c_str(), nullptr);
-      }
-      DefeedCtx::import_pid = pid;
-      sb.append("Compiling in pid=" + std::to_string(pid));
-    } else {
-      sb.append("pid " + std::to_string(DefeedCtx::import_pid) +
-                " already importing config");
-    }
+    std::string import_file = cmd.substr(6);
+    substitue_filename(import_file);
+    DefeedCtx::begin_import(import_file);
   } else if (cmd == "q") {
     DefeedCtx::quit = true;
   } else if (cmd == "fetch") {

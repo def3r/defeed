@@ -8,6 +8,10 @@
 #include "page.h"
 #include "sb.h"
 
+#include <dlfcn.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
 namespace DefeedCtx {
 
 void init() {
@@ -294,6 +298,66 @@ void ConfigWriter::export_config() {
   }
 
   fs << export_file_content_epilogue;
+}
+
+void begin_import(const std::string &fin) {
+  if (import_pid != -1) {
+    sb.append("pid " + std::to_string(import_pid) +
+              " already importing config");
+    return;
+  }
+  pid_t pid = fork();
+  if (pid == -1) {
+    sb.append("Error during fork()");
+    return;
+  }
+  if (pid == 0) {
+    execlp("clang++", "clang++", "-fPIC", "-shared", fin.c_str(), "-o",
+           (defeed + "export.so").c_str(), nullptr);
+  }
+  import_pid = pid;
+  sb.append("Compiling in pid=" + std::to_string(pid));
+}
+
+void complete_import() {
+  int status = 0;
+  pid_t res = waitpid(import_pid, &status, WNOHANG);
+  if (res == -1) {
+    sb.append("Error occured while waiting for pid=" +
+              std::to_string(import_pid));
+    import_pid = -1;
+    return;
+  }
+  if (res == 0) {
+    // compilation yet to complete
+    return;
+  }
+
+  // Compilation completed
+  import_pid = -1;
+  if (status != 0) {
+    sb.append("clang++ exited with status=" + std::to_string(status));
+    return;
+  }
+
+  void *handle = dlopen((defeed + "export.so").c_str(), RTLD_LAZY);
+  if (not handle) {
+    sb.append("dlopen error: " + std::string(dlerror()));
+    return;
+  }
+  int (*main_fn)(void);
+  main_fn = (decltype(main_fn))dlsym(handle, "main");
+  char *error = dlerror();
+  if (error != nullptr) {
+    sb.append("dlsym error: " + std::string(error));
+  } else {
+    main_fn();
+    sb.append("config imported successfully!");
+  }
+  dlclose(handle);
+
+  // delete the export.so
+  std::filesystem::remove(std::filesystem::path{defeed + "export.so"});
 }
 
 } // namespace DefeedCtx

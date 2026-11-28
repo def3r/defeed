@@ -285,38 +285,9 @@ void App::event_loop() {
       switch_page();
     }
 
+    // TODO: after importing (overriding) config.. change the state of defeed?
     if (DefeedCtx::import_pid != -1) {
-      int status = 0;
-      pid_t res = waitpid(DefeedCtx::import_pid, &status, WNOHANG);
-      if (res == -1) {
-        sb.append("Error occured while waiting for pid=" +
-                  std::to_string(DefeedCtx::import_pid));
-        DefeedCtx::import_pid = -1;
-      } else if (res == DefeedCtx::import_pid) {
-        sb.append("clang++ created the so! ret status=" +
-                  std::to_string(status));
-        DefeedCtx::import_pid = -1;
-
-        void *handle =
-            dlopen((DefeedCtx::defeed + "export.so").c_str(), RTLD_NOW);
-        if (handle == nullptr) {
-          sb.append("error loading so: " + DefeedCtx::defeed + "export.so");
-          char *error = dlerror();
-          sb.append("dlsym error: " + std::string(error));
-        } else {
-          int (*main_fn)(void);
-          main_fn = (decltype(main_fn))dlsym(handle, "main");
-          char *error = dlerror();
-          if (error != nullptr) {
-            sb.append("dlsym error: " + std::string(error));
-          } else {
-            sb.append("calling func main");
-            main_fn();
-            sb.append("func done!");
-          }
-          dlclose(handle);
-        }
-      }
+      DefeedCtx::complete_import();
     }
 
     screen.RequestAnimationFrame();

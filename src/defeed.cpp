@@ -55,10 +55,10 @@ void setupDirs() {
     XML::Root root = XML::Create::Root();
     XML::Leaf ctgy = XML::Create::Leaf("category", "defeedtoplevel");
     XML::Leaf disp =
-        XML::Create::Leaf("display", "Welcome to Defeeed, Press enter to "
+        XML::Create::Leaf("display", "Welcome to Defeed, Press enter to "
                                      "checkout how to create the config!");
     XML::Leaf link = XML::Create::Leaf(
-        "link", "https://github.com/def3r/defeed/blob/main/readme.txt");
+        "link", "https://github.com/def3r/defeed/blob/main/readme.md");
     root << ctgy << XML::Create::Internal("item", {disp, link});
     XML::Serialize(defeed_xml, root);
   }

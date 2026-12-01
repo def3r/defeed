@@ -1,5 +1,7 @@
 # *`defeed`*
 
+> Sloperators can use AGENTS.md
+
 Feed your head with what you want, and not the garbage that algorithm wants you
 to consume to keep you addicted 
 

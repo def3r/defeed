@@ -2,13 +2,6 @@
 
 void Schema::put(const std::string &key, const std::string &val) {
   this->m[key] = val;
-
-  Schema::fieldEncodeTy::iterator it;
-  if ((it = Schema::fieldEncode.find(key)) == Schema::fieldEncode.end()) {
-    this->fields |= Schema::Field::OTHER;
-  } else {
-    this->fields |= it->second;
-  }
 }
 
 bool Schema::find(const std::string &key) const {

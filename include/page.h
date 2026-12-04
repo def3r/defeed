@@ -27,37 +27,59 @@
 struct Schema;
 using Schemas = std::vector<Schema>;
 struct Schema {
-  using SchemaField = size_t;
+  Schema() { m.reserve(10); }
 
   PageID pid = -1;            // Is a page assoc with the cur schema, if not -1
   UNUSED bool linked = false; // If a link assoc with the cur schema is open
-  SchemaField fields = 0;
   std::unordered_map<std::string, std::string> m;
-
-  enum Field {
-#define X(FIELD, _, FIELDVAL) FIELD = FIELDVAL,
-    XM_Schema_Fields
-#undef X
-  };
-
-  using fieldDecodeTy = std::map<SchemaField, std::string>;
-  static inline std::map<SchemaField, std::string> fieldDecode = {
-#define X(FIELD, FIELDNAME, _) {Field::FIELD, FIELDNAME},
-      XM_Schema_Fields
-#undef X
-  };
-
-  using fieldEncodeTy = std::map<std::string, SchemaField>;
-  static inline std::map<std::string, SchemaField> fieldEncode = {
-#define X(FIELD, FIELDNAME, _) {FIELDNAME, Field::FIELD},
-      XM_Schema_Fields
-#undef X
-  };
 
   void put(const std::string &key, const std::string &val);
   bool find(const std::string &key) const;
   static Strings get_all(const Schemas &ss, const std::string &key);
   bool hasPage();
+};
+
+struct Schema2 {
+  Schema2() { vp.reserve(10); }
+
+  PageID pid = -1;            // Is a page assoc with the cur schema, if not -1
+  UNUSED bool linked = false; // If a link assoc with the cur schema is open
+  std::vector<std::pair<size_t, std::string>> vp;
+
+  // O(n) insertion; but cache-friendly
+  inline void put(const std::string &key, const std::string &val) {
+    size_t hash = std::hash<std::string>{}(key);
+    for (auto &item : vp) {
+      if (item.first == hash) {
+        item.second = val;
+        return;
+      }
+    }
+    vp.emplace_back(hash, val);
+  }
+  inline bool find(const std::string &key) const {
+    size_t hash = std::hash<std::string>{}(key);
+    for (auto &item : vp) {
+      if (item.first == hash) {
+        return true;
+      }
+    }
+    return false;
+  }
+  inline Strings get_all(const Schemas &ss, const std::string &key) {
+    Strings entries{};
+    for (const Schema &s : ss) {
+      std::unordered_map<std::string, std::string>::const_iterator it =
+          s.m.find(key);
+
+      if (it == s.m.end())
+        continue;
+
+      entries.push_back(it->second);
+    }
+    return entries;
+  }
+  inline bool hasPage() { return pid != -1; }
 };
 
 // NOTE: toplevel page always has id = 0

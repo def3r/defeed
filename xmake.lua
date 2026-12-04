@@ -3,6 +3,7 @@ add_rules("plugin.compile_commands.autoupdate", { outputdir = "." })
 
 add_requires("ftxui", { debug = true, system = false })
 add_requires("libxml2", { system = true })
+add_requires("benchmark", { system = false })
 
 set_toolchains("clang")
 
@@ -16,6 +17,15 @@ add_includedirs("include")
 add_includedirs("/usr/include/libxml2/")
 set_installdir(os.getenv("HOME") .. "/.local/")
 add_ldflags("-rdynamic")
+
+target("benchmark")
+set_kind("binary")
+add_files("benchmark/*.cpp")
+add_files("src/schema.cpp")
+add_packages("benchmark")
+add_includedirs("include")
+add_includedirs("/usr/include/libxml2/")
+add_syslinks("curl", "pthread", "ssl", "unwind", "crypto", "xml2", "benchmark")
 
 --
 -- If you want to known more usage about xmake, please see https://xmake.io

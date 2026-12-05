@@ -106,8 +106,6 @@ BENCHMARK(BM_Find<SchemaLegacy>)
     ->DenseRange(7, 32, 5)
     ->Unit(benchmark::kNanosecond);
 
-BENCHMARK_MAIN();
-
 struct SchemaLegacy {
   SchemaLegacy() { m.reserve(10); }
 

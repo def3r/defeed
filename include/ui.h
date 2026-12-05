@@ -84,15 +84,12 @@ protected:
 
 struct ListPage : public Page {
   explicit ListPage(const Schemas &ss);
-  explicit ListPage(const Schemas &ss, const std::string &entry_key);
   Element OnRender() override;
-  Component update_entries(const PageID pid,
-                           const std::string &entry_key = "display");
-  Component update_entries(const Schemas &ss,
-                           const std::string &entry_key = "display");
-  Component update_entries(const Strings &entries);
-  void update(Component child);
-  void update(Component child, int selected, int max_entries);
+  void update_entries(const PageID pid,
+                      const std::string &entry_key = "display");
+  void update_entries(const Schemas &ss,
+                      const std::string &entry_key = "display");
+  void update_entries(const Strings &entries, int selected = 0);
 
 protected:
   Strings entries{};

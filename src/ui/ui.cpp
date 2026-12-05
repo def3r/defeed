@@ -116,7 +116,8 @@ void App::switch_page() {
       // used to define Defeed's behaviour. We also do not know what type of
       // layout will the rss xml have. The best we can do is guess!
 
-      // WARN: Must do schema::find("rss") before jumping to this label
+      // WARN: Must do schema::contains_then_store("rss") before jumping to this
+      // label
     CREATE_RSS_PAGE:
       PageID pid = PCB::create(s.find_res, "title");
       lipg->update_entries(pid, "title");

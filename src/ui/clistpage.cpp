@@ -15,11 +15,11 @@ ListPage::ListPage(const Schemas &ss) {
     pcx.entries = Schema::get_all(ss, pcx.entry_key);
     update_entries(pcx.entries);
   } else {
-    Utils::Assert(0, "TBD");
+    Utils::Assert(0, "TBD: new list page instance for Page_ID > 0");
   }
+  Component pg = Menu(&this->entries, &selected, Page::menu_style());
+  Add(pg);
 }
-
-ListPage::ListPage(const Schemas &ss, const std::string &entry_key) {}
 
 Element ListPage::OnRender() {
   Dimensions dims = ftxui::Terminal::Size();
@@ -28,8 +28,7 @@ Element ListPage::OnRender() {
          size(ftxui::HEIGHT, ftxui::LESS_THAN, pg_size);
 }
 
-Component ListPage::update_entries(const PageID pid,
-                                   const std::string &entry_key) {
+void ListPage::update_entries(const PageID pid, const std::string &entry_key) {
   this->pid = pid;
   PageCtx &pcx = PCB::getRefTo(pid);
   if (pcx.ss.size() == 0) {
@@ -39,13 +38,10 @@ Component ListPage::update_entries(const PageID pid,
     pcx.entry_key = entry_key;
     pcx.entries = Schema::get_all(pcx.ss, pcx.entry_key);
   }
-  Component pg = Menu(pcx.entries, &selected, Page::menu_style());
-  update(pg, pcx.selected, pcx.entries.size());
-  return pg;
+  update_entries(pcx.entries, pcx.selected);
 }
 
-Component ListPage::update_entries(const Schemas &ss,
-                                   const std::string &entry_key) {
+void ListPage::update_entries(const Schemas &ss, const std::string &entry_key) {
   pid = PCB::create(ss);
   PageCtx &pcx = PCB::getRefTo(pid);
   pcx.entry_key = entry_key;
@@ -54,25 +50,10 @@ Component ListPage::update_entries(const Schemas &ss,
   return update_entries(pcx.entries);
 }
 
-Component ListPage::update_entries(const Strings &entries) {
-  selected = 0;
-  max_entries = entries.size();
-  Component pg = Menu(entries, &selected, Page::menu_style());
-  update(pg);
-  return pg;
-}
-
-void ListPage::update(Component child) {
-  selected = 0;
-  DetachAllChildren();
-  Add(std::move(child));
-}
-
-void ListPage::update(Component child, int selected, int max_entries) {
+void ListPage::update_entries(const Strings &entries, int selected /*0*/) {
   this->selected = selected;
-  this->max_entries = max_entries;
-  DetachAllChildren();
-  Add(std::move(child));
+  this->entries = entries;
+  this->max_entries = entries.size();
 }
 
 } // namespace UI

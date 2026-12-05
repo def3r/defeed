@@ -1,5 +1,6 @@
 #include <benchmark/benchmark.h>
 #include <string>
+#include <type_traits>
 
 #include "page.h"
 
@@ -26,7 +27,7 @@ template <typename T> static void BM_Populating(benchmark::State &state) {
   }
 }
 
-template <typename T> static void BM_Find(benchmark::State &state) {
+template <typename T> static void BM_Contains(benchmark::State &state) {
   volatile int n = state.range(0);
   T s{};
   for (int i = 0; i < n; i++) {
@@ -49,10 +50,54 @@ template <typename T> static void BM_Find(benchmark::State &state) {
   }
 }
 
+template <typename T> static void BM_Find(benchmark::State &state) {
+  volatile int n = state.range(0);
+  T s{};
+  for (int i = 0; i < n; i++) {
+    // avoid small string optimization
+    s.put(string(20, *to_string(i).c_str()),
+          string(20, *to_string(i + 100).c_str()));
+  }
+  vector<string> miss{};
+  miss.reserve(n);
+  for (int i = 0; i < n; i++) {
+    // avoid small string optimization
+    miss.push_back(string(20, *to_string(i).c_str()));
+  }
+
+  for (auto _ : state) {
+    for (auto &key : miss) {
+      if constexpr (is_same_v<T, Schema>) {
+        // snippet from Schema::get_all func
+        auto val = s.find(key);
+        if (not val.has_value())
+          continue;
+        string copy = val.value();
+        benchmark::DoNotOptimize(copy);
+
+      } else if constexpr (is_same_v<T, SchemaLegacy>) {
+        // snippet from SchemaLegacy::get_all func
+        auto it = s.m.find(key);
+        if (it == s.m.end())
+          continue;
+        string copy = it->second;
+        benchmark::DoNotOptimize(copy);
+      }
+    }
+  }
+}
+
 BENCHMARK(BM_Populating<Schema>)
     ->DenseRange(7, 32, 5)
     ->Unit(benchmark::kNanosecond);
 BENCHMARK(BM_Populating<SchemaLegacy>)
+    ->DenseRange(7, 32, 5)
+    ->Unit(benchmark::kNanosecond);
+
+BENCHMARK(BM_Contains<Schema>)
+    ->DenseRange(7, 32, 5)
+    ->Unit(benchmark::kNanosecond);
+BENCHMARK(BM_Contains<SchemaLegacy>)
     ->DenseRange(7, 32, 5)
     ->Unit(benchmark::kNanosecond);
 
@@ -68,24 +113,20 @@ struct SchemaLegacy {
 
   PageID pid = -1;            // Is a page assoc with the cur schema, if not -1
   UNUSED bool linked = false; // If a link assoc with the cur schema is open
-  std::unordered_map<std::string, std::string> m;
+  unordered_map<string, string> m;
 
-  inline void put(const std::string &key, const std::string &val) {
-    this->m[key] = val;
-  }
+  inline void put(const string &key, const string &val) { this->m[key] = val; }
 
-  inline bool contains(const std::string &key) const {
+  inline bool contains(const string &key) const {
     if (this->m.find(key) == this->m.end())
       return false;
     return true;
   }
 
-  inline Strings get_all(const vector<SchemaLegacy> &ss,
-                         const std::string &key) {
+  inline Strings get_all(const vector<SchemaLegacy> &ss, const string &key) {
     Strings entries{};
     for (const SchemaLegacy &s : ss) {
-      std::unordered_map<std::string, std::string>::const_iterator it =
-          s.m.find(key);
+      auto it = s.m.find(key);
 
       if (it == s.m.end())
         continue;
@@ -98,7 +139,7 @@ struct SchemaLegacy {
   inline bool hasPage() { return pid != -1; }
 };
 
-/* 2026-12-05T01:16:30+05:30
+/* 2026-12-05T22:02:44+05:30
 Running build/linux/x86_64/release/benchmark
 Run on (16 X 400 MHz CPU s)
 CPU Caches:
@@ -106,34 +147,46 @@ CPU Caches:
   L1 Instruction 32 KiB (x8)
   L2 Unified 1280 KiB (x8)
   L3 Unified 18432 KiB (x1)
-Load Average: 1.13, 1.18, 1.04
+Load Average: 0.27, 0.38, 0.42
 -------------------------------------------------------------------------
 Benchmark                               Time             CPU   Iterations
 -------------------------------------------------------------------------
-BM_Populating<Schema>/7               115 ns          115 ns      6143893
-BM_Populating<Schema>/12              185 ns          184 ns      3822974
-BM_Populating<Schema>/17              230 ns          230 ns      3042780
-BM_Populating<Schema>/22              290 ns          289 ns      2433703
-BM_Populating<Schema>/27              336 ns          335 ns      2070393
-BM_Populating<Schema>/32              397 ns          396 ns      1776467
-BM_Populating<SchemaLegacy>/7         305 ns          304 ns      2301988
-BM_Populating<SchemaLegacy>/12        462 ns          461 ns      1512572
-BM_Populating<SchemaLegacy>/17        520 ns          519 ns      1364255
-BM_Populating<SchemaLegacy>/22        576 ns          574 ns      1183556
-BM_Populating<SchemaLegacy>/27        652 ns          651 ns      1070480
-BM_Populating<SchemaLegacy>/32        728 ns          726 ns       947074
-BM_Find<Schema>/7                    42.0 ns         42.0 ns     16731671
-BM_Find<Schema>/12                   65.3 ns         65.2 ns     10402531
-BM_Find<Schema>/17                    101 ns          101 ns      6970153
-BM_Find<Schema>/22                    147 ns          147 ns      4758591
-BM_Find<Schema>/27                    182 ns          182 ns      3825069
-BM_Find<Schema>/32                    221 ns          221 ns      3178476
-BM_Find<SchemaLegacy>/7               113 ns          113 ns      6350799
-BM_Find<SchemaLegacy>/12              229 ns          228 ns      3101574
-BM_Find<SchemaLegacy>/17              271 ns          271 ns      2416963
-BM_Find<SchemaLegacy>/22              300 ns          299 ns      2310845
-BM_Find<SchemaLegacy>/27              339 ns          338 ns      1956542
-BM_Find<SchemaLegacy>/32              404 ns          403 ns      1779332
+BM_Populating<Schema>/7               120 ns          120 ns      6030019
+BM_Populating<Schema>/12              187 ns          186 ns      3746078
+BM_Populating<Schema>/17              234 ns          233 ns      3006091
+BM_Populating<Schema>/22              289 ns          289 ns      2421265
+BM_Populating<Schema>/27              336 ns          335 ns      2088604
+BM_Populating<Schema>/32              398 ns          397 ns      1763271
+BM_Populating<SchemaLegacy>/7         312 ns          311 ns      2241472
+BM_Populating<SchemaLegacy>/12        473 ns          472 ns      1499909
+BM_Populating<SchemaLegacy>/17        530 ns          529 ns      1330644
+BM_Populating<SchemaLegacy>/22        621 ns          620 ns      1150238
+BM_Populating<SchemaLegacy>/27        671 ns          669 ns      1050159
+BM_Populating<SchemaLegacy>/32        727 ns          725 ns       954643
+BM_Contains<Schema>/7                41.7 ns         41.6 ns     16756558
+BM_Contains<Schema>/12               65.0 ns         64.9 ns     10728243
+BM_Contains<Schema>/17                100 ns          100 ns      7017064
+BM_Contains<Schema>/22                143 ns          143 ns      4926887
+BM_Contains<Schema>/27                180 ns          179 ns      3928861
+BM_Contains<Schema>/32                223 ns          223 ns      3137705
+BM_Contains<SchemaLegacy>/7           113 ns          113 ns      6280354
+BM_Contains<SchemaLegacy>/12          249 ns          248 ns      3110371
+BM_Contains<SchemaLegacy>/17          286 ns          286 ns      2394980
+BM_Contains<SchemaLegacy>/22          321 ns          320 ns      2181689
+BM_Contains<SchemaLegacy>/27          353 ns          352 ns      1951207
+BM_Contains<SchemaLegacy>/32          433 ns          432 ns      1676915
+BM_Find<Schema>/7                     190 ns          190 ns      3695093
+BM_Find<Schema>/12                    328 ns          327 ns      2148383
+BM_Find<Schema>/17                    442 ns          441 ns      1583833
+BM_Find<Schema>/22                    592 ns          591 ns      1179901
+BM_Find<Schema>/27                    710 ns          708 ns       990660
+BM_Find<Schema>/32                    867 ns          865 ns       806857
+BM_Find<SchemaLegacy>/7               135 ns          134 ns      5300619
+BM_Find<SchemaLegacy>/12              301 ns          300 ns      2423175
+BM_Find<SchemaLegacy>/17              444 ns          443 ns      1550875
+BM_Find<SchemaLegacy>/22              606 ns          605 ns      1096123
+BM_Find<SchemaLegacy>/27              763 ns          761 ns       949379
+BM_Find<SchemaLegacy>/32              973 ns          970 ns       744423
 
 Possible Reasoning:
 

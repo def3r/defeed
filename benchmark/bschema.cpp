@@ -5,6 +5,8 @@
 
 using namespace std;
 
+struct SchemaLegacy;
+
 template <typename T> static void BM_Populating(benchmark::State &state) {
   volatile int n = state.range(0);
   vector<pair<string, string>> vp{};
@@ -41,64 +43,110 @@ template <typename T> static void BM_Find(benchmark::State &state) {
 
   for (auto _ : state) {
     for (auto &key : miss) {
-      auto found = s.find(key);
+      auto found = s.contains(key);
       benchmark::DoNotOptimize(found);
     }
   }
 }
 
-// Current Schema impl: using unordered_map
 BENCHMARK(BM_Populating<Schema>)
     ->DenseRange(7, 32, 5)
-    ->Unit(benchmark::kMicrosecond);
-
-// Improved Schema impl: using vector and linear search
-BENCHMARK(BM_Populating<Schema2>)
+    ->Unit(benchmark::kNanosecond);
+BENCHMARK(BM_Populating<SchemaLegacy>)
     ->DenseRange(7, 32, 5)
-    ->Unit(benchmark::kMicrosecond);
+    ->Unit(benchmark::kNanosecond);
 
-// clang-format off
-BENCHMARK(BM_Find<Schema> )->DenseRange(7, 32, 5)->Unit(benchmark::kNanosecond);
-BENCHMARK(BM_Find<Schema2>)->DenseRange(7, 32, 5)->Unit(benchmark::kNanosecond);
-// clang-format on
+BENCHMARK(BM_Find<Schema>)->DenseRange(7, 32, 5)->Unit(benchmark::kNanosecond);
+BENCHMARK(BM_Find<SchemaLegacy>)
+    ->DenseRange(7, 32, 5)
+    ->Unit(benchmark::kNanosecond);
 
 BENCHMARK_MAIN();
 
+struct SchemaLegacy {
+  SchemaLegacy() { m.reserve(10); }
+
+  PageID pid = -1;            // Is a page assoc with the cur schema, if not -1
+  UNUSED bool linked = false; // If a link assoc with the cur schema is open
+  std::unordered_map<std::string, std::string> m;
+
+  inline void put(const std::string &key, const std::string &val) {
+    this->m[key] = val;
+  }
+
+  inline bool contains(const std::string &key) const {
+    if (this->m.find(key) == this->m.end())
+      return false;
+    return true;
+  }
+
+  inline Strings get_all(const vector<SchemaLegacy> &ss,
+                         const std::string &key) {
+    Strings entries{};
+    for (const SchemaLegacy &s : ss) {
+      std::unordered_map<std::string, std::string>::const_iterator it =
+          s.m.find(key);
+
+      if (it == s.m.end())
+        continue;
+
+      entries.push_back(it->second);
+    }
+    return entries;
+  }
+
+  inline bool hasPage() { return pid != -1; }
+};
+
 /* 2026-12-05T01:16:30+05:30
-Running /home/def3r/def3r/OpenSource/defeed/build/linux/x86_64/release/benchmark
+Running build/linux/x86_64/release/benchmark
 Run on (16 X 400 MHz CPU s)
 CPU Caches:
   L1 Data 48 KiB (x8)
   L1 Instruction 32 KiB (x8)
   L2 Unified 1280 KiB (x8)
   L3 Unified 18432 KiB (x1)
-Load Average: 1.12, 0.89, 0.75
---------------------------------------------------------------------
-Benchmark                          Time             CPU   Iterations
---------------------------------------------------------------------
-BM_Populating<Schema>/7        0.309 us        0.308 us      2284868
-BM_Populating<Schema>/12       0.476 us        0.475 us      1473492
-BM_Populating<Schema>/17       0.536 us        0.535 us      1310087
-BM_Populating<Schema>/22       0.616 us        0.614 us      1148355
-BM_Populating<Schema>/27       0.684 us        0.683 us      1026672
-BM_Populating<Schema>/32       0.730 us        0.728 us       945609
-BM_Populating<Schema2>/7       0.117 us        0.116 us      5979192
-BM_Populating<Schema2>/12      0.182 us        0.182 us      3860801
-BM_Populating<Schema2>/17      0.223 us        0.223 us      3135473
-BM_Populating<Schema2>/22      0.265 us        0.265 us      2650826
-BM_Populating<Schema2>/27      0.310 us        0.309 us      2265216
-BM_Populating<Schema2>/32      0.374 us        0.373 us      1885237
-BM_Find<Schema>/7                125 ns          125 ns      5653123
-BM_Find<Schema>/12               245 ns          245 ns      2760511
-BM_Find<Schema>/17               309 ns          309 ns      2105090
-BM_Find<Schema>/22               354 ns          353 ns      1900265
-BM_Find<Schema>/27               403 ns          402 ns      1765789
-BM_Find<Schema>/32               455 ns          454 ns      1469947
-BM_Find<Schema2>/7              36.5 ns         36.4 ns     19302899
-BM_Find<Schema2>/12             55.8 ns         55.7 ns     12078077
-BM_Find<Schema2>/17             87.4 ns         87.2 ns      7930691
-BM_Find<Schema2>/22              128 ns          128 ns      5437561
-BM_Find<Schema2>/27              149 ns          149 ns      4711496
-BM_Find<Schema2>/32              197 ns          196 ns      3537125
+Load Average: 1.13, 1.18, 1.04
+-------------------------------------------------------------------------
+Benchmark                               Time             CPU   Iterations
+-------------------------------------------------------------------------
+BM_Populating<Schema>/7               115 ns          115 ns      6143893
+BM_Populating<Schema>/12              185 ns          184 ns      3822974
+BM_Populating<Schema>/17              230 ns          230 ns      3042780
+BM_Populating<Schema>/22              290 ns          289 ns      2433703
+BM_Populating<Schema>/27              336 ns          335 ns      2070393
+BM_Populating<Schema>/32              397 ns          396 ns      1776467
+BM_Populating<SchemaLegacy>/7         305 ns          304 ns      2301988
+BM_Populating<SchemaLegacy>/12        462 ns          461 ns      1512572
+BM_Populating<SchemaLegacy>/17        520 ns          519 ns      1364255
+BM_Populating<SchemaLegacy>/22        576 ns          574 ns      1183556
+BM_Populating<SchemaLegacy>/27        652 ns          651 ns      1070480
+BM_Populating<SchemaLegacy>/32        728 ns          726 ns       947074
+BM_Find<Schema>/7                    42.0 ns         42.0 ns     16731671
+BM_Find<Schema>/12                   65.3 ns         65.2 ns     10402531
+BM_Find<Schema>/17                    101 ns          101 ns      6970153
+BM_Find<Schema>/22                    147 ns          147 ns      4758591
+BM_Find<Schema>/27                    182 ns          182 ns      3825069
+BM_Find<Schema>/32                    221 ns          221 ns      3178476
+BM_Find<SchemaLegacy>/7               113 ns          113 ns      6350799
+BM_Find<SchemaLegacy>/12              229 ns          228 ns      3101574
+BM_Find<SchemaLegacy>/17              271 ns          271 ns      2416963
+BM_Find<SchemaLegacy>/22              300 ns          299 ns      2310845
+BM_Find<SchemaLegacy>/27              339 ns          338 ns      1956542
+BM_Find<SchemaLegacy>/32              404 ns          403 ns      1779332
+
+Possible Reasoning:
+
+std::unordered_map is overkill
+
+- stl maps are variants of closed addressing hash tables[1]. Thus, they have a
+bucket to match the hash with (1 memory indirection), and each bucket contains a
+ptr to the linked list of items in that bucket.
+
+- linear search in a cache-friendly small std::vector is faster than going
+arbitrary places from a pointer in a map.
+
+refs:
+[1] https://bannalia.blogspot.com/2022/06/advancing-state-of-art-for.html
 
 */

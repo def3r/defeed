@@ -91,9 +91,9 @@ void App::switch_page() {
     // crashes
     Schema &s = PCB::getSchemaAt(active_pid, selected);
     if (s.hasPage()) {
-      if (DefeedCtx::refetch_rss and s.find("rss")) {
+      if (DefeedCtx::refetch_rss and s.contains_then_store("rss")) {
         if (DefeedCtx::refetch_rss_map.find(std::hash<std::string>{}(
-                s.m["rss"])) == DefeedCtx::refetch_rss_map.end()) {
+                s.find_res)) == DefeedCtx::refetch_rss_map.end()) {
           // Rss feed was manually refetched and current entry hasn't been
           // reloaded
           // TODO: Destroy the current page?
@@ -105,25 +105,27 @@ void App::switch_page() {
       sb.append("Attached to existing page: " + std::to_string(s.pid));
       SWITCH_EPILOGUE(s.pid);
 
-    } else if (s.find("file")) {
+    } else if (s.contains_then_store("file")) {
       // NOTE: filenames must be relative to DefeedCtx::defeed
-      PageID pid = PCB::create(DefeedCtx::defeed + s.m.find("file")->second);
+      PageID pid = PCB::create(DefeedCtx::defeed + s.find_res);
       lipg->update_entries(pid);
       SWITCH_EPILOGUE(pid);
 
-    } else if (s.find("rss")) {
+    } else if (s.contains_then_store("rss")) {
       // NOTE: Special case, we dont create Schema objects for xml that is not
       // used to define Defeed's behaviour. We also do not know what type of
       // layout will the rss xml have. The best we can do is guess!
+
+      // WARN: Must do schema::find("rss") before jumping to this label
     CREATE_RSS_PAGE:
-      PageID pid = PCB::create(s.m["rss"], "title");
+      PageID pid = PCB::create(s.find_res, "title");
       lipg->update_entries(pid, "title");
-      DefeedCtx::refetch_rss_map[std::hash<std::string>{}(s.m["rss"])] = 1;
+      DefeedCtx::refetch_rss_map[std::hash<std::string>{}(s.find_res)] = 1;
       SWITCH_EPILOGUE(pid);
 
-    } else if (s.find("link")) {
+    } else if (s.contains_then_store("link")) {
       //  chromium --app=link
-      const std::string link{"--app=" + s.m["link"]};
+      const std::string link{"--app=" + s.find_res};
       sb.append("Launching Chromium: " + link);
       pid_t child = fork();
       if (child == 0) {

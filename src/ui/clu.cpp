@@ -114,16 +114,16 @@ void CmdLine::search_schemas(const PageID search_pid,
   PageCtx &pcx = PCB::getRefTo(search_pid);
   if (pcx.ss.size()) {
     for (Schema &s : pcx.ss) {
-      if (s.find("display")) {
-        std::string display = Utils::strToLower(s.m["display"]);
+      if (s.contains_then_store("display")) {
+        std::string display = Utils::strToLower(s.find_res);
         if (display.find(l_needle) != std::string::npos) {
           search_ss.push_back(s);
         }
       }
 
-      if (not s.hasPage() and s.find("file")) {
+      if (not s.hasPage() and s.contains_then_store("file")) {
         // TODO: setting schema's pid should be PCB's responsibility
-        s.pid = PCB::create(DefeedCtx::defeed + s.m.find("file")->second);
+        s.pid = PCB::create(DefeedCtx::defeed + s.find_res);
       }
 
       if (s.hasPage()) {

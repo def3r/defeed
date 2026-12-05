@@ -1,6 +1,6 @@
 #pragma once
 
-#include <map>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -26,60 +26,26 @@
 // effectively the same thing
 struct Schema;
 using Schemas = std::vector<Schema>;
+// WARN: Not Thread Safe
 struct Schema {
-  Schema() { m.reserve(10); }
-
-  PageID pid = -1;            // Is a page assoc with the cur schema, if not -1
-  UNUSED bool linked = false; // If a link assoc with the cur schema is open
-  std::unordered_map<std::string, std::string> m;
-
-  void put(const std::string &key, const std::string &val);
-  bool find(const std::string &key) const;
-  static Strings get_all(const Schemas &ss, const std::string &key);
-  bool hasPage();
-};
-
-struct Schema2 {
-  Schema2() { vp.reserve(10); }
+  Schema() { vp.reserve(10); }
 
   PageID pid = -1;            // Is a page assoc with the cur schema, if not -1
   UNUSED bool linked = false; // If a link assoc with the cur schema is open
   std::vector<std::pair<size_t, std::string>> vp;
 
-  // O(n) insertion; but cache-friendly
-  inline void put(const std::string &key, const std::string &val) {
-    size_t hash = std::hash<std::string>{}(key);
-    for (auto &item : vp) {
-      if (item.first == hash) {
-        item.second = val;
-        return;
-      }
-    }
-    vp.emplace_back(hash, val);
-  }
-  inline bool find(const std::string &key) const {
-    size_t hash = std::hash<std::string>{}(key);
-    for (auto &item : vp) {
-      if (item.first == hash) {
-        return true;
-      }
-    }
-    return false;
-  }
-  inline Strings get_all(const Schemas &ss, const std::string &key) {
-    Strings entries{};
-    for (const Schema &s : ss) {
-      std::unordered_map<std::string, std::string>::const_iterator it =
-          s.m.find(key);
+  // find returns bool, and stores the val here
+  // WARNING: Maybe invalid, always use contains_then_store() before accessing
+  // this
+  // TODO: Better API for this thing
+  std::string find_res{};
 
-      if (it == s.m.end())
-        continue;
-
-      entries.push_back(it->second);
-    }
-    return entries;
-  }
-  inline bool hasPage() { return pid != -1; }
+  void put(const std::string &key, const std::string &val);
+  bool contains(const std::string &key) const;
+  bool contains_then_store(const std::string &key);
+  std::optional<std::string> find(const std::string &key) const;
+  static Strings get_all(const Schemas &ss, const std::string &key);
+  bool hasPage();
 };
 
 // NOTE: toplevel page always has id = 0
